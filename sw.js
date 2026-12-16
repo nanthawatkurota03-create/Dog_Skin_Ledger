@@ -1,4 +1,4 @@
-const CACHE = 'fixlog-v1';
+const CACHE = 'fixlog-v2';
 const SHELL = ['./', './index.html', './manifest.json', './logo.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
