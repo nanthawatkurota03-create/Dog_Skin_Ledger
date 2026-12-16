@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FixLog – บันทึกข้อผิดพลาดพนักงาน</title>
+<meta name="theme-color" content="#F03E0E">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FixLog">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#14213D; --ink2:#5B6477; --line:#EADFD6;
+  --bg:#FFF8F3; --card:#FFFFFF;
+  --orange:#F03E0E; --orange2:#FF8A3D; --orange-soft:#FFE9DC;
+  --ok:#1E9E6A; --danger:#D62839;
+  --r:18px; --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{font-family:"Noto Sans Thai",system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.5;min-height:100vh}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--orange2);outline-offset:2px}
+
+/* header */
+.top{position:sticky;top:0;z-index:20;background:linear-gradient(120deg,var(--orange2),var(--orange));color:#fff;padding:calc(12px + var(--safe-t)) 16px 14px;box-shadow:0 4px 18px rgba(240,62,14,.25)}
+.top-in{max-width:1080px;margin:0 auto;display:flex;align-items:center;gap:12px}
+.top img{width:42px;height:42px;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+.top h1{font-size:20px;line-height:1.2;margin:0;font-weight:700}
+.top small{display:block;opacity:.85;font-size:12.5px;font-weight:400}
+.top .sp{flex:1}
+.icon-btn{width:42px;height:42px;border-radius:12px;background:rgba(255,255,255,.18);color:#fff;display:grid;place-items:center}
+.icon-btn:hover{background:rgba(255,255,255,.3)}
+.icon-btn svg{width:22px;height:22px}
+.spin svg{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+main{max-width:1080px;margin:0 auto;padding:16px 16px calc(110px + var(--safe-b))}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}
+.stat b{display:block;font-size:26px;line-height:1.1;font-weight:700}
+.stat b.name{font-size:18px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stat span{font-size:12.5px;color:var(--ink2)}
+.stat.hot{background:var(--ink);border-color:var(--ink);color:#fff}
+.stat.hot span{color:#C5CCDD}
+
+/* tools */
+.tools{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.field-s{flex:1 1 220px;position:relative}
+.field-s input,.tools select{width:100%;height:46px;border-radius:14px;border:1.5px solid var(--line);background:#fff;padding:0 14px}
+.field-s input{padding-left:42px}
+.field-s svg{position:absolute;left:13px;top:12px;width:21px;height:21px;color:var(--ink2)}
+.tools select{flex:0 0 auto;width:auto;min-width:150px}
+
+/* list */
+.list{display:grid;gap:12px;grid-template-columns:1fr}
+@media(min-width:720px){.list{grid-template-columns:1fr 1fr}}
+@media(min-width:1000px){.list{grid-template-columns:1fr 1fr 1fr}}
+.item{display:flex;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px;text-align:left;width:100%;transition:transform .12s,box-shadow .12s}
+.item:hover{box-shadow:0 8px 22px rgba(20,33,61,.09);transform:translateY(-1px)}
+.thumb{flex:0 0 76px;height:76px;border-radius:14px;background:var(--orange-soft);overflow:hidden;display:grid;place-items:center;color:var(--orange);font-weight:700;font-size:26px;position:relative}
+.thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.thumb .n{position:absolute;right:4px;bottom:4px;background:rgba(20,33,61,.8);color:#fff;font-size:11px;padding:0 6px;border-radius:8px}
+.item .meta{flex:1;min-width:0}
+.item h3{margin:0;font-size:17px;line-height:1.3;font-weight:600}
+.item p{margin:2px 0 6px;color:var(--ink2);font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.item .row{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink2)}
+.badge{background:var(--orange-soft);color:var(--orange);font-weight:700;padding:1px 10px;border-radius:99px;font-size:13px}
+
+.empty{text-align:center;color:var(--ink2);padding:56px 20px}
+.empty img{width:92px;opacity:.9;margin-bottom:10px}
+.empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:4px}
+.skeleton{height:100px;border-radius:var(--r);background:linear-gradient(90deg,#f3e9e1 25%,#fbf4ee 50%,#f3e9e1 75%);background-size:200% 100%;animation:sk 1.2s infinite}
+@keyframes sk{to{background-position:-200% 0}}
+
+/* FAB */
+.fab{position:fixed;right:max(18px,calc((100vw - 1080px)/2 + 18px));bottom:calc(22px + var(--safe-b));z-index:15;height:58px;padding:0 24px 0 18px;border-radius:99px;background:var(--ink);color:#fff;font-weight:600;font-size:17px;display:flex;align-items:center;gap:8px;box-shadow:0 10px 26px rgba(20,33,61,.35)}
+.fab svg{width:26px;height:26px}
+.fab:active{transform:scale(.97)}
+
+/* modal */
+.modal{position:fixed;inset:0;z-index:40;background:rgba(20,33,61,.5);display:none;align-items:flex-end;justify-content:center}
+.modal.open{display:flex}
+.sheet{background:var(--bg);width:100%;max-width:560px;max-height:94vh;overflow:auto;border-radius:26px 26px 0 0;padding:18px 18px calc(22px + var(--safe-b));animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+@media(min-width:700px){.modal{align-items:center}.sheet{border-radius:26px;max-height:90vh}}
+.sheet.wide{max-width:640px}
+.sh-head{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.sh-head h2{flex:1;margin:0;font-size:20px}
+.x{width:38px;height:38px;border-radius:50%;background:#fff;border:1px solid var(--line);display:grid;place-items:center}
+.x svg{width:20px;height:20px}
+
+label.l{display:block;font-weight:600;font-size:14.5px;margin:14px 0 6px}
+.in{width:100%;border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:12px 14px;min-height:48px}
+.in:focus{border-color:var(--orange);outline:none;box-shadow:0 0 0 4px var(--orange-soft)}
+textarea.in{min-height:96px;resize:vertical}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chip{background:#fff;border:1px solid var(--line);border-radius:99px;padding:3px 12px;font-size:13px;color:var(--ink2)}
+.chip:hover{border-color:var(--orange);color:var(--orange)}
+.qty{display:flex;align-items:center;gap:10px}
+.qty button{width:48px;height:48px;border-radius:14px;background:#fff;border:1.5px solid var(--line);font-size:24px;font-weight:600}
+.qty input{width:100px;text-align:center;font-size:22px;font-weight:700}
+.photos{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.ph{aspect-ratio:1;border-radius:14px;overflow:hidden;position:relative;background:#fff;border:1px solid var(--line)}
+.ph img{width:100%;height:100%;object-fit:cover}
+.ph button{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;background:rgba(20,33,61,.8);color:#fff;font-size:15px;line-height:1}
+.add-row{display:flex;gap:10px;margin-top:10px}
+.btn{height:50px;border-radius:14px;padding:0 20px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;background:#fff;border:1.5px solid var(--line)}
+.btn svg{width:21px;height:21px}
+.btn.grow{flex:1}
+.btn.primary{background:linear-gradient(120deg,var(--orange2),var(--orange));color:#fff;border:0;box-shadow:0 8px 18px rgba(240,62,14,.3)}
+.btn.dark{background:var(--ink);color:#fff;border:0}
+.btn.danger{color:var(--danger);border-color:#F2C4CA}
+.btn[disabled]{opacity:.55;pointer-events:none}
+.actions{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
+
+/* detail */
+.d-name{font-size:26px;font-weight:700;line-height:1.25;margin:0}
+.d-date{color:var(--ink2);margin:2px 0 12px}
+.box{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.box small{color:var(--orange);font-weight:700;display:block;font-size:13px}
+.box div{white-space:pre-wrap;word-break:break-word}
+.big-q{font-size:30px;font-weight:700}
+.d-photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.d-photos img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:14px;border:1px solid var(--line);background:var(--orange-soft)}
+
+/* card preview */
+.card-wrap{background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px;text-align:center;min-height:200px;display:grid;place-items:center}
+.card-wrap img{max-width:100%;max-height:62vh;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.12)}
+.hint{font-size:13px;color:var(--ink2);margin:10px 2px 0}
+
+/* toast */
+.toast{position:fixed;left:50%;bottom:calc(100px + var(--safe-b));transform:translate(-50%,20px);background:var(--ink);color:#fff;padding:12px 20px;border-radius:14px;z-index:60;opacity:0;pointer-events:none;transition:.25s;max-width:90vw;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast.err{background:var(--danger)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-in">
+    <img src="logo.svg" alt="FixLog">
+    <h1>FixLog<small>บันทึกข้อผิดพลาดพนักงาน</small></h1>
+    <span class="sp"></span>
+    <button class="icon-btn" id="btnSync" aria-label="รีเฟรชข้อมูล" title="รีเฟรชข้อมูล">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>
+    </button>
+    <button class="icon-btn" id="btnSet" aria-label="ตั้งค่า" title="ตั้งค่า">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
+  </div>
+</header>
+
+<main>
+  <section class="stats" id="stats"></section>
+  <section class="tools">
+    <div class="field-s">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="ค้นหาชื่อ หรือสาเหตุ" aria-label="ค้นหา">
+    </div>
+    <select id="month" aria-label="กรองตามเดือน"></select>
+  </section>
+  <section class="list" id="list"></section>
+</main>
+
+<button class="fab" id="btnNew">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+  บันทึกใหม่
+</button>
+
+<!-- ฟอร์มบันทึก -->
+<div class="modal" id="mForm" role="dialog" aria-modal="true" aria-label="บันทึกข้อผิดพลาด">
+  <div class="sheet">
+    <div class="sh-head"><h2>บันทึกข้อผิดพลาด</h2><button class="x" data-close aria-label="ปิด"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+
+    <label class="l" for="fDate">วันที่</label>
+    <input class="in" type="date" id="fDate">
+
+    <label class="l" for="fName">ชื่อพนักงาน</label>
+    <input class="in" id="fName" list="names" placeholder="พิมพ์ชื่อ หรือเลือกจากรายชื่อเดิม" autocomplete="off">
+    <datalist id="names"></datalist>
+
+    <label class="l" for="fCause">สาเหตุ</label>
+    <textarea class="in" id="fCause" placeholder="เกิดอะไรขึ้น เช่น ตั้งเครื่องผิดขนาด, ไม่ตรวจชิ้นงานก่อนส่ง"></textarea>
+    <div class="chips" id="causeChips"></div>
+
+    <label class="l">จำนวน (ชิ้น)</label>
+    <div class="qty">
+      <button type="button" id="qMinus" aria-label="ลดจำนวน">−</button>
+      <input class="in" id="fQty" type="number" inputmode="numeric" min="0" value="1">
+      <button type="button" id="qPlus" aria-label="เพิ่มจำนวน">+</button>
+    </div>
+
+    <label class="l">รูปหลักฐาน <span style="font-weight:400;color:var(--ink2)">(ไม่เกิน 3 รูป)</span></label>
+    <div class="photos" id="fPhotos"></div>
+    <div class="add-row">
+      <button type="button" class="btn grow" id="btnCam">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>ถ่ายรูป
+      </button>
+      <button type="button" class="btn grow" id="btnPick">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>เลือกจากเครื่อง
+      </button>
+    </div>
+    <input type="file" id="inCam" accept="image/*" capture="environment" hidden>
+    <input type="file" id="inPick" accept="image/*" multiple hidden>
+
+    <div class="actions">
+      <button class="btn primary grow" id="btnSave">บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<!-- รายละเอียด -->
+<div class="modal" id="mDetail" role="dialog" aria-modal="true" aria-label="รายละเอียด">
+  <div class="sheet">
+    <div class="sh-head"><h2>รายละเอียด</h2><button class="x" data-close aria-label="ปิด"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div id="dBody"></div>
+    <div class="actions">
+      <button class="btn primary grow" id="btnCard">สร้างการ์ดส่งพนักงาน</button>
+      <button class="btn danger" id="btnDel">ลบ</button>
+    </div>
+  </div>
+</div>
+
+<!-- การ์ด -->
+<div class="modal" id="mCard" role="dialog" aria-modal="true" aria-label="การ์ดแจ้งพนักงาน">
+  <div class="sheet wide">
+    <div class="sh-head"><h2>การ์ดแจ้งพนักงาน</h2><button class="x" data-close aria-label="ปิด"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="card-wrap" id="cardWrap">กำลังสร้างการ์ด…</div>
+    <div class="actions">
+      <button class="btn dark grow" id="btnShare">ส่งการ์ด (LINE / แอปอื่น)</button>
+      <button class="btn grow" id="btnDl">บันทึกรูป</button>
+    </div>
+    <p class="hint">บนมือถือ กด “ส่งการ์ด” แล้วเลือก LINE ได้เลย ส่วนบนคอมพิวเตอร์จะดาวน์โหลดเป็นรูปให้</p>
+  </div>
+</div>
+
+<!-- ตั้งค่า -->
+<div class="modal" id="mSet" role="dialog" aria-modal="true" aria-label="ตั้งค่า">
+  <div class="sheet">
+    <div class="sh-head"><h2>ตั้งค่าการเชื่อมต่อ</h2><button class="x" data-close aria-label="ปิด"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <label class="l" for="sUrl">Apps Script Web App URL</label>
+    <input class="in" id="sUrl" placeholder="https://script.google.com/macros/s/.../exec">
+    <label class="l" for="sKey">API Key</label>
+    <input class="in" id="sKey" placeholder="รหัสเดียวกับ API_KEY ใน Code.gs">
+    <p class="hint">ถ้าใส่ค่าไว้ใน index.html (CONFIG) แล้ว ไม่ต้องตั้งค่าตรงนี้ในแต่ละเครื่อง ค่าที่กรอกตรงนี้จะใช้แทนค่าในไฟล์</p>
+    <div class="actions"><button class="btn primary grow" id="btnSetSave">บันทึกการตั้งค่า</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* ====== ตั้งค่า: วาง URL ของ Web App และรหัส API Key ที่นี่ (หรือกรอกในหน้าตั้งค่าของแอป) ====== */
+const CONFIG = {
+  API_URL: '',                       // เช่น 'https://script.google.com/macros/s/xxxx/exec'
+  API_KEY: 'เปลี่ยนรหัสนี้เป็นของคุณ'  // ต้องตรงกับ API_KEY ใน Code.gs
+};
+/* ============================================================================================ */
+
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const apiUrl = () => localStorage.getItem('fx_url') || CONFIG.API_URL;
+const apiKey = () => localStorage.getItem('fx_key') || CONFIG.API_KEY;
+
+let records = [];
+let formPhotos = [];            // dataURL ของรูปที่เลือกในฟอร์ม
+let current = null;             // record ที่เปิดดูอยู่
+const photoCache = new Map();   // fileId -> dataURL (รูปเต็มสำหรับสร้างการ์ด)
+let cardBlob = null;
+
+/* ---------- API ---------- */
+async function apiGet(params) {
+  const url = apiUrl();
+  if (!url) throw new Error('ยังไม่ได้ตั้งค่า URL ของ Apps Script (กดไอคอนฟันเฟืองมุมขวาบน)');
+  const u = new URL(url);
+  u.searchParams.set('key', apiKey());
+  Object.entries(params).forEach(([k, v]) => u.searchParams.set(k, v));
+  const r = await fetch(u.toString());
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || 'เกิดข้อผิดพลาด');
+  return j;
+}
+async function apiPost(body) {
+  const url = apiUrl();
+  if (!url) throw new Error('ยังไม่ได้ตั้งค่า URL ของ Apps Script (กดไอคอนฟันเฟืองมุมขวาบน)');
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ key: apiKey(), ...body })
+  });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || 'เกิดข้อผิดพลาด');
+  return j;
+}
+
+/* ---------- ยูทิล ---------- */
+function toast(msg, err) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (err ? ' err' : '');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => (t.className = 'toast'), err ? 4500 : 2400);
+}
+const todayStr = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const thDate = (s, long = true) =>
+  new Date(s + 'T00:00:00').toLocaleDateString('th-TH', { day: 'numeric', month: long ? 'long' : 'short', year: 'numeric' });
+const thMonth = (ym) =>
+  new Date(ym + '-01T00:00:00').toLocaleDateString('th-TH', { month: 'long', year: 'numeric' });
+const thumbUrl = (id, w = 400) => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w${w}`;
+
+function openModal(id) { $(id).classList.add('open'); document.body.style.overflow = 'hidden'; }
+function closeModals() {
+  document.querySelectorAll('.modal.open').forEach((m) => m.classList.remove('open'));
+  document.body.style.overflow = '';
+}
+document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', closeModals));
+document.querySelectorAll('.modal').forEach((m) => m.addEventListener('click', (e) => { if (e.target === m) closeModals(); }));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModals(); });
+
+/* ---------- โหลด / แสดงรายการ ---------- */
+function loadLocal() {
+  try { records = JSON.parse(localStorage.getItem('fx_records') || '[]'); } catch (e) { records = []; }
+}
+async function sync(silent) {
+  const btn = $('#btnSync');
+  btn.classList.add('spin');
+  if (!records.length) $('#list').innerHTML = '<div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>';
+  try {
+    const j = await apiGet({ action: 'list' });
+    records = j.records;
+    localStorage.setItem('fx_records', JSON.stringify(records));
+    if (!silent) toast('อัปเดตข้อมูลแล้ว');
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    btn.classList.remove('spin');
+    render();
+  }
+}
+const sorted = () => [...records].sort((a, b) => b.date.localeCompare(a.date) || String(b.created).localeCompare(String(a.created)));
+
+function render() {
+  const ym = todayStr().slice(0, 7);
+  const thisMonth = records.filter((r) => r.date.startsWith(ym));
+  const byName = {};
+  thisMonth.forEach((r) => (byName[r.name] = (byName[r.name] || 0) + 1));
+  const top = Object.entries(byName).sort((a, b) => b[1] - a[1])[0];
+  $('#stats').innerHTML = `
+    <div class="stat hot"><b>${thisMonth.length}</b><span>รายการเดือนนี้</span></div>
+    <div class="stat"><b>${thisMonth.reduce((s, r) => s + r.qty, 0)}</b><span>ชิ้นที่เสียเดือนนี้</span></div>
+    <div class="stat"><b class="name">${top ? esc(top[0]) : '-'}</b><span>${top ? 'พบบ่อยสุด ' + top[1] + ' ครั้ง' : 'พบบ่อยสุด'}</span></div>`;
+
+  // เดือน
+  const months = [...new Set(records.map((r) => r.date.slice(0, 7)))].sort().reverse();
+  const sel = $('#month');
+  const keep = sel.value || 'all';
+  sel.innerHTML = '<option value="all">ทุกเดือน</option>' + months.map((m) => `<option value="${m}">${thMonth(m)}</option>`).join('');
+  sel.value = months.includes(keep) || keep === 'all' ? keep : 'all';
+
+  // รายชื่อ + สาเหตุที่ใช้บ่อย (สำหรับฟอร์ม)
+  $('#names').innerHTML = [...new Set(records.map((r) => r.name))].map((n) => `<option value="${esc(n)}">`).join('');
+
+  const q = $('#q').value.trim().toLowerCase();
+  const m = sel.value;
+  const rows = sorted().filter((r) =>
+    (m === 'all' || r.date.startsWith(m)) &&
+    (!q || r.name.toLowerCase().includes(q) || r.cause.toLowerCase().includes(q)));
+
+  if (!rows.length) {
+    $('#list').innerHTML = `<div class="empty" style="grid-column:1/-1"><img src="logo.svg" alt=""><b>${records.length ? 'ไม่พบรายการที่ค้นหา' : 'ยังไม่มีบันทึก'}</b>${records.length ? 'ลองเปลี่ยนคำค้นหาหรือเดือน' : 'กด “บันทึกใหม่” เพื่อเริ่มจดรายการแรก'}</div>`;
+    return;
+  }
+  $('#list').innerHTML = rows.map((r) => {
+    const th = r.photos[0]
+      ? `<img loading="lazy" src="${photoCache.get(r.photos[0]) || thumbUrl(r.photos[0], 300)}" alt="" onerror="this.remove()">${r.photos.length > 1 ? `<span class="n">${r.photos.length}</span>` : ''}`
+      : '';
+    return `<button class="item" data-id="${esc(r.id)}">
+      <div class="thumb">${esc(r.name.charAt(0))}${th}</div>
+      <div class="meta"><h3>${esc(r.name)}</h3><p>${esc(r.cause)}</p>
+      <div class="row"><span class="badge">${r.qty} ชิ้น</span><span>${thDate(r.date, false)}</span></div></div>
+    </button>`;
+  }).join('');
+}
+$('#list').addEventListener('click', (e) => {
+  const b = e.target.closest('.item');
+  if (b) openDetail(b.dataset.id);
+});
+$('#q').addEventListener('input', render);
+$('#month').addEventListener('change', render);
+$('#btnSync').addEventListener('click', () => sync(false));
+
+/* ---------- ฟอร์ม ---------- */
+function renderFormPhotos() {
+  $('#fPhotos').innerHTML = formPhotos.map((p, i) => `<div class="ph"><img src="${p}" alt="รูปที่ ${i + 1}"><button type="button" data-i="${i}" aria-label="ลบรูป">×</button></div>`).join('');
+  const full = formPhotos.length >= 3;
+  $('#btnCam').disabled = full;
+  $('#btnPick').disabled = full;
+}
+$('#fPhotos').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-i]');
+  if (b) { formPhotos.splice(+b.dataset.i, 1); renderFormPhotos(); }
+});
+
+function compress(file, max = 1280, q = 0.78) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * s);
+      c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', q));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('เปิดรูปไม่ได้')); };
+    img.src = url;
+  });
+}
+async function addFiles(files) {
+  for (const f of files) {
+    if (formPhotos.length >= 3) { toast('แนบรูปได้ไม่เกิน 3 รูป', true); break; }
+    try { formPhotos.push(await compress(f)); } catch (e) { toast(e.message, true); }
+  }
+  renderFormPhotos();
+}
+$('#btnCam').addEventListener('click', () => $('#inCam').click());
+$('#btnPick').addEventListener('click', () => $('#inPick').click());
+$('#inCam').addEventListener('change', (e) => { addFiles([...e.target.files]); e.target.value = ''; });
+$('#inPick').addEventListener('change', (e) => { addFiles([...e.target.files]); e.target.value = ''; });
+
+$('#qMinus').addEventListener('click', () => { const i = $('#fQty'); i.value = Math.max(0, (+i.value || 0) - 1); });
+$('#qPlus').addEventListener('click', () => { const i = $('#fQty'); i.value = (+i.value || 0) + 1; });
+
+function openForm() {
+  formPhotos = [];
+  $('#fDate').value = todayStr();
+  $('#fName').value = '';
+  $('#fCause').value = '';
+  $('#fQty').value = 1;
+  renderFormPhotos();
+  const freq = {};
+  records.forEach((r) => (freq[r.cause] = (freq[r.cause] || 0) + 1));
+  const top = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 5).map((x) => x[0]).filter((c) => c.length <= 40);
+  $('#causeChips').innerHTML = top.map((c) => `<button type="button" class="chip">${esc(c)}</button>`).join('');
+  openModal('#mForm');
+}
+$('#causeChips').addEventListener('click', (e) => {
+  const c = e.target.closest('.chip');
+  if (c) { $('#fCause').value = c.textContent; $('#fCause').focus(); }
+});
+$('#btnNew').addEventListener('click', openForm);
+
+$('#btnSave').addEventListener('click', async () => {
+  const data = {
+    action: 'add',
+    date: $('#fDate').value,
+    name: $('#fName').value.trim(),
+    cause: $('#fCause').value.trim(),
+    qty: Math.max(0, +$('#fQty').value || 0),
+    photos: formPhotos
+  };
+  if (!data.date) return toast('เลือกวันที่ก่อน', true);
+  if (!data.name) return toast('กรอกชื่อพนักงานก่อน', true);
+  if (!data.cause) return toast('กรอกสาเหตุก่อน', true);
+
+  const btn = $('#btnSave');
+  btn.disabled = true;
+  btn.textContent = 'กำลังบันทึก…';
+  try {
+    const j = await apiPost(data);
+    (j.photos || []).forEach((id, i) => photoCache.set(id, formPhotos[i]));
+    const rec = { id: j.id, date: data.date, name: data.name, cause: data.cause, qty: data.qty, photos: j.photos || [], created: new Date().toISOString() };
+    records.push(rec);
+    localStorage.setItem('fx_records', JSON.stringify(records));
+    render();
+    closeModals();
+    toast('บันทึกแล้ว');
+    openDetail(rec.id);
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'บันทึก';
+  }
+});
+
+/* ---------- รายละเอียด ---------- */
+function openDetail(id) {
+  current = records.find((r) => r.id === id);
+  if (!current) return;
+  const r = current;
+  $('#dBody').innerHTML = `
+    <h3 class="d-name">${esc(r.name)}</h3>
+    <div class="d-date">${thDate(r.date)}</div>
+    <div class="box"><small>สาเหตุ</small><div>${esc(r.cause)}</div></div>
+    <div class="box"><small>จำนวนที่เสียหาย</small><div class="big-q">${r.qty} <span style="font-size:16px;font-weight:500">ชิ้น</span></div></div>
+    ${r.photos.length ? `<div class="box"><small>รูปหลักฐาน</small><div class="d-photos" style="white-space:normal;margin-top:8px">${r.photos.map((p) => `<img src="${photoCache.get(p) || thumbUrl(p, 700)}" alt="รูปหลักฐาน" loading="lazy">`).join('')}</div></div>` : ''}`;
+  openModal('#mDetail');
+}
+$('#btnDel').addEventListener('click', async () => {
+  if (!current || !confirm(`ลบรายการของ “${current.name}” วันที่ ${thDate(current.date, false)} ?\nรูปที่แนบไว้จะถูกลบด้วย`)) return;
+  const btn = $('#btnDel');
+  btn.disabled = true;
+  try {
+    await apiPost({ action: 'delete', id: current.id });
+    records = records.filter((r) => r.id !== current.id);
+    localStorage.setItem('fx_records', JSON.stringify(records));
+    closeModals();
+    render();
+    toast('ลบแล้ว');
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+/* ---------- สร้างการ์ด ---------- */
+async function getPhotoImage(id) {
+  let src = photoCache.get(id);
+  if (!src) {
+    try {
+      const j = await apiGet({ action: 'photo', id });
+      src = j.data;
+      photoCache.set(id, src);
+    } catch (e) { return null; }
+  }
+  return new Promise((res) => {
+    const im = new Image();
+    im.onload = () => res(im);
+    im.onerror = () => res(null);
+    im.src = src;
+  });
+}
+function loadLogo() {
+  return new Promise((res) => {
+    const im = new Image();
+    im.onload = () => res(im);
+    im.onerror = () => res(null);
+    im.src = 'logo.svg';
+  });
+}
+function rrect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function drawCover(ctx, img, x, y, w, h, r) {
+  ctx.save();
+  rrect(ctx, x, y, w, h, r);
+  ctx.clip();
+  const s = Math.max(w / img.width, h / img.height);
+  const dw = img.width * s, dh = img.height * s;
+  ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+  ctx.restore();
+}
+function wrap(ctx, text, maxW) {
+  const lines = [];
+  text.split('\n').forEach((para) => {
+    const parts = window.Intl && Intl.Segmenter ? [...new Intl.Segmenter('th', { granularity: 'word' }).segment(para)].map((s) => s.segment) : [...para];
+    let line = '';
+    parts.forEach((w) => {
+      if (ctx.measureText(line + w).width > maxW && line) { lines.push(line.trim()); line = w; }
+      else line += w;
+    });
+    lines.push(line.trim());
+  });
+  return lines;
+}
+
+async function drawCard(r) {
+  await Promise.all(['400', '600', '700'].map((w) => document.fonts.load(`${w} 40px "Noto Sans Thai"`)));
+  const [logo, ...imgs] = await Promise.all([loadLogo(), ...r.photos.slice(0, 3).map(getPhotoImage)]);
+  const photos = imgs.filter(Boolean);
+
+  const W = 1080, PX = 40, IN = 48, PW = W - PX * 2, CW = PW - IN * 2;
+  const F = (w, s) => `${w} ${s}px "Noto Sans Thai", sans-serif`;
+
+  function layout(ctx, draw) {
+    let y = 0;
+    // header
+    if (draw) {
+      const g = ctx.createLinearGradient(0, 0, W, 320);
+      g.addColorStop(0, '#FF8A3D'); g.addColorStop(1, '#F03E0E');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, 330);
+      if (logo) ctx.drawImage(logo, PX, 56, 104, 104);
+      ctx.fillStyle = '#fff'; ctx.textBaseline = 'alphabetic';
+      ctx.font = F(700, 52); ctx.fillText('แจ้งข้อผิดพลาดการทำงาน', PX + 128, 114);
+      ctx.font = F(400, 30); ctx.globalAlpha = .88; ctx.fillText('FixLog · บันทึกข้อผิดพลาดพนักงาน', PX + 128, 156); ctx.globalAlpha = 1;
+    }
+    const top = 230;
+    // measure
+    ctx.font = F(400, 40);
+    const cause = wrap(ctx, r.cause, CW);
+    ctx.font = F(700, 76);
+    const nameLines = wrap(ctx, r.name, CW);
+    let h = IN;
+    h += 34 + nameLines.length * 96 + 14;       // ถึง + ชื่อ
+    h += 44 + 32;                               // วันที่
+    h += 2 + 30;                                // เส้น
+    h += 40 + cause.length * 60 + 26;           // สาเหตุ
+    h += 120 + 30;                              // จำนวน
+    let photoH = 0;
+    if (photos.length === 1) photoH = 640;
+    else if (photos.length === 2) photoH = 460;
+    else if (photos.length === 3) photoH = 520 + 16 + 400;
+    if (photos.length) h += 40 + photoH + 30;
+    h += 2 + 30 + 90 + IN - 20;                 // footer
+    const panelH = h;
+
+    if (draw) {
+      ctx.fillStyle = '#FFF4EC'; ctx.fillRect(0, 330, W, ctx.canvas.height - 330);
+      ctx.save();
+      ctx.shadowColor = 'rgba(20,33,61,.18)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 12;
+      ctx.fillStyle = '#fff'; rrect(ctx, PX, top, PW, panelH, 40); ctx.fill();
+      ctx.restore();
+
+      let cy = top + IN;
+      const x = PX + IN;
+      ctx.fillStyle = '#5B6477'; ctx.font = F(400, 28); ctx.fillText('ถึงคุณ', x, cy + 26); cy += 34;
+      ctx.fillStyle = '#14213D'; ctx.font = F(700, 76);
+      nameLines.forEach((l, i) => ctx.fillText(l, x, cy + 76 + i * 96 - 14));
+      cy += nameLines.length * 96 + 14;
+      ctx.fillStyle = '#5B6477'; ctx.font = F(500, 34); ctx.fillText('วันที่ ' + thDate(r.date), x, cy + 34); cy += 44 + 32;
+      ctx.fillStyle = '#EADFD6'; ctx.fillRect(x, cy, CW, 2); cy += 2 + 30;
+
+      ctx.fillStyle = '#F03E0E'; ctx.font = F(700, 30); ctx.fillText('สาเหตุ', x, cy + 30); cy += 40;
+      ctx.fillStyle = '#14213D'; ctx.font = F(400, 40);
+      cause.forEach((l, i) => ctx.fillText(l, x, cy + 40 + i * 60));
+      cy += cause.length * 60 + 26;
+
+      ctx.fillStyle = '#FFE9DC'; rrect(ctx, x, cy, CW, 120, 26); ctx.fill();
+      ctx.fillStyle = '#14213D'; ctx.font = F(600, 36); ctx.fillText('จำนวนที่เสียหาย', x + 32, cy + 74);
+      ctx.fillStyle = '#F03E0E'; ctx.font = F(700, 64); ctx.textAlign = 'right';
+      ctx.fillText(r.qty + ' ชิ้น', x + CW - 32, cy + 82); ctx.textAlign = 'left';
+      cy += 120 + 30;
+
+      if (photos.length) {
+        ctx.fillStyle = '#F03E0E'; ctx.font = F(700, 30); ctx.fillText('รูปหลักฐาน', x, cy + 30); cy += 40;
+        if (photos.length === 1) drawCover(ctx, photos[0], x, cy, CW, 640, 24);
+        else if (photos.length === 2) {
+          const w = (CW - 16) / 2;
+          drawCover(ctx, photos[0], x, cy, w, 460, 24);
+          drawCover(ctx, photos[1], x + w + 16, cy, w, 460, 24);
+        } else {
+          const w = (CW - 16) / 2;
+          drawCover(ctx, photos[0], x, cy, CW, 520, 24);
+          drawCover(ctx, photos[1], x, cy + 536, w, 400, 24);
+          drawCover(ctx, photos[2], x + w + 16, cy + 536, w, 400, 24);
+        }
+        cy += photoH + 30;
+      }
+      ctx.fillStyle = '#EADFD6'; ctx.fillRect(x, cy, CW, 2); cy += 2 + 30;
+      ctx.fillStyle = '#14213D'; ctx.font = F(500, 32);
+      ctx.fillText('กรุณารับทราบ และช่วยกันป้องกันไม่ให้เกิดซ้ำ', x, cy + 34);
+      ctx.fillStyle = '#5B6477'; ctx.font = F(400, 26);
+      ctx.fillText('ขอบคุณที่ร่วมกันรักษาคุณภาพงานครับ', x, cy + 76);
+    }
+    return top + panelH + 70;
+  }
+
+  const probe = document.createElement('canvas').getContext('2d');
+  const H = layout(probe, false);
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  layout(c.getContext('2d'), true);
+  return c;
+}
+
+$('#btnCard').addEventListener('click', async () => {
+  if (!current) return;
+  const r = current;
+  cardBlob = null;
+  $('#cardWrap').textContent = 'กำลังสร้างการ์ด…';
+  $('#btnShare').disabled = true; $('#btnDl').disabled = true;
+  closeModals();
+  openModal('#mCard');
+  try {
+    const c = await drawCard(r);
+    cardBlob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.92));
+    const url = URL.createObjectURL(cardBlob);
+    $('#cardWrap').innerHTML = `<img src="${url}" alt="การ์ดแจ้งพนักงาน">`;
+    $('#btnShare').disabled = false; $('#btnDl').disabled = false;
+  } catch (e) {
+    $('#cardWrap').textContent = 'สร้างการ์ดไม่สำเร็จ: ' + e.message;
+  }
+});
+const cardFile = () => new File([cardBlob], `FixLog_${current.name}_${current.date}.jpg`, { type: 'image/jpeg' });
+$('#btnShare').addEventListener('click', async () => {
+  if (!cardBlob) return;
+  const f = cardFile();
+  if (navigator.canShare && navigator.canShare({ files: [f] })) {
+    try { await navigator.share({ files: [f], title: 'แจ้งข้อผิดพลาดการทำงาน', text: `แจ้ง ${current.name} · ${thDate(current.date)}` }); }
+    catch (e) { if (e.name !== 'AbortError') toast('ส่งไม่สำเร็จ ลองกด “บันทึกรูป” แล้วส่งเอง', true); }
+  } else {
+    download();
+    toast('เครื่องนี้แชร์ตรงไม่ได้ จึงบันทึกเป็นรูปให้แทน');
+  }
+});
+function download() {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(cardBlob);
+  a.download = cardFile().name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+$('#btnDl').addEventListener('click', () => cardBlob && download());
+
+/* ---------- ตั้งค่า ---------- */
+$('#btnSet').addEventListener('click', () => {
+  $('#sUrl').value = localStorage.getItem('fx_url') || '';
+  $('#sKey').value = localStorage.getItem('fx_key') || '';
+  $('#sUrl').placeholder = CONFIG.API_URL || 'https://script.google.com/macros/s/.../exec';
+  openModal('#mSet');
+});
+$('#btnSetSave').addEventListener('click', () => {
+  const u = $('#sUrl').value.trim(), k = $('#sKey').value.trim();
+  u ? localStorage.setItem('fx_url', u) : localStorage.removeItem('fx_url');
+  k ? localStorage.setItem('fx_key', k) : localStorage.removeItem('fx_key');
+  closeModals();
+  toast('บันทึกการตั้งค่าแล้ว');
+  sync(true);
+});
+
+/* ---------- เริ่มต้น ---------- */
+loadLocal();
+render();
+if (apiUrl()) sync(true);
+else { toast('เริ่มต้น: กดไอคอนฟันเฟืองเพื่อใส่ URL ของ Apps Script', true); }
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
