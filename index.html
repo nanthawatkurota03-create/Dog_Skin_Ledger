@@ -145,6 +145,22 @@ textarea.in{min-height:96px;resize:vertical}
 .card-wrap img{max-width:100%;max-height:62vh;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.12)}
 .hint{font-size:13px;color:var(--ink2);margin:10px 2px 0}
 
+/* photo viewer */
+.viewer{position:fixed;inset:0;z-index:70;background:rgba(10,15,30,.95);display:none;flex-direction:column}
+.viewer.open{display:flex}
+.v-top{display:flex;align-items:center;gap:10px;padding:calc(12px + var(--safe-t)) 14px 8px;color:#fff}
+.v-top .cnt{flex:1;font-weight:600}
+.v-btn{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center;font-size:22px}
+.v-btn:hover{background:rgba(255,255,255,.26)}
+.v-btn svg{width:22px;height:22px}
+.v-stage{flex:1;min-height:0;overflow:auto;display:flex;position:relative;-webkit-overflow-scrolling:touch}
+.v-stage img{margin:auto;max-width:100%;max-height:100%;object-fit:contain;cursor:zoom-in;user-select:none;-webkit-user-drag:none}
+.v-stage.zoom img{max-width:none;max-height:none;width:220%;cursor:zoom-out}
+.v-nav{position:absolute;top:50%;transform:translateY(-50%);z-index:2}
+.v-nav.prev{left:10px}.v-nav.next{right:10px}
+.v-hint{color:#C5CCDD;text-align:center;font-size:13px;padding:6px 10px calc(12px + var(--safe-b))}
+.d-photos img,.ph img{cursor:zoom-in}
+
 /* toast */
 .toast{position:fixed;left:50%;bottom:calc(100px + var(--safe-b));transform:translate(-50%,20px);background:var(--ink);color:#fff;padding:12px 20px;border-radius:14px;z-index:60;opacity:0;pointer-events:none;transition:.25s;max-width:90vw;text-align:center}
 .toast.show{opacity:1;transform:translate(-50%,0)}
@@ -280,6 +296,21 @@ textarea.in{min-height:96px;resize:vertical}
     </ol>
     <div class="actions"><button class="btn primary grow" data-close>เข้าใจแล้ว</button></div>
   </div>
+</div>
+
+<!-- ดูรูปเต็มจอ -->
+<div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-label="ดูรูปหลักฐาน">
+  <div class="v-top">
+    <span class="cnt" id="vCnt"></span>
+    <a class="v-btn" id="vOpen" target="_blank" rel="noopener" aria-label="เปิดรูปในแท็บใหม่" title="เปิดในแท็บใหม่"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
+    <button class="v-btn" id="vClose" aria-label="ปิด"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+  <div class="v-stage" id="vStage">
+    <button class="v-btn v-nav prev" id="vPrev" aria-label="รูปก่อนหน้า">‹</button>
+    <img id="vImg" alt="รูปหลักฐาน">
+    <button class="v-btn v-nav next" id="vNext" aria-label="รูปถัดไป">›</button>
+  </div>
+  <div class="v-hint">แตะรูปเพื่อซูม · ปัดซ้าย/ขวาเพื่อเปลี่ยนรูป</div>
 </div>
 
 <div class="toast" id="toast" role="status"></div>
@@ -534,7 +565,7 @@ function openDetail(id) {
     <div class="d-date">${thDate(r.date)}</div>
     <div class="box"><small>สาเหตุ</small><div>${esc(r.cause)}</div></div>
     <div class="box"><small>จำนวนที่เสียหาย</small><div class="big-q">${r.qty} <span style="font-size:16px;font-weight:500">ชิ้น</span></div></div>
-    ${r.photos.length ? `<div class="box"><small>รูปหลักฐาน</small><div class="d-photos" style="white-space:normal;margin-top:8px">${r.photos.map((p) => `<img src="${photoCache.get(p) || thumbUrl(p, 700)}" alt="รูปหลักฐาน" loading="lazy">`).join('')}</div></div>` : ''}`;
+    ${r.photos.length ? `<div class="box"><small>รูปหลักฐาน</small><div class="d-photos" style="white-space:normal;margin-top:8px">${r.photos.map((p, i) => `<img src="${photoCache.get(p) || thumbUrl(p, 700)}" data-id="${esc(p)}" data-i="${i}" alt="รูปหลักฐาน ${i + 1}" loading="lazy" onerror="fbImg(this)">`).join('')}</div></div>` : ''}`;
   openModal('#mDetail');
 }
 $('#btnDel').addEventListener('click', async () => {
@@ -764,6 +795,67 @@ $('#btnSetSave').addEventListener('click', () => {
   closeModals();
   toast('บันทึกการตั้งค่าแล้ว');
   sync(true);
+});
+
+/* ---------- ดูรูปเต็มจอ ---------- */
+let vItems = [], vIdx = 0;
+async function fbImg(el) {          // ถ้ารูปย่อจาก Drive โหลดไม่ได้ ให้ดึงผ่าน Apps Script แทน
+  const id = el.dataset.id;
+  if (!id || el.dataset.tried) return;
+  el.dataset.tried = '1';
+  try {
+    let src = photoCache.get(id);
+    if (!src) { src = (await apiGet({ action: 'photo', id })).data; photoCache.set(id, src); }
+    el.src = src;
+  } catch (e) { /* เงียบไว้ */ }
+}
+function showViewer() {
+  const it = vItems[vIdx];
+  const img = $('#vImg');
+  $('#vStage').classList.remove('zoom');
+  $('#vStage').scrollTo(0, 0);
+  img.dataset.id = it.id || '';
+  delete img.dataset.tried;
+  img.src = it.src;
+  $('#vCnt').textContent = `รูปที่ ${vIdx + 1} / ${vItems.length}`;
+  $('#vOpen').href = it.id ? `https://drive.google.com/file/d/${encodeURIComponent(it.id)}/view` : it.src;
+  const many = vItems.length > 1;
+  $('#vPrev').style.display = $('#vNext').style.display = many ? '' : 'none';
+}
+function openViewer(items, i) {
+  vItems = items; vIdx = i;
+  showViewer();
+  $('#viewer').classList.add('open');
+}
+function closeViewer() { $('#viewer').classList.remove('open'); }
+function stepViewer(d) { if (vItems.length > 1) { vIdx = (vIdx + d + vItems.length) % vItems.length; showViewer(); } }
+$('#vClose').addEventListener('click', closeViewer);
+$('#vPrev').addEventListener('click', () => stepViewer(-1));
+$('#vNext').addEventListener('click', () => stepViewer(1));
+$('#vImg').addEventListener('click', () => $('#vStage').classList.toggle('zoom'));
+$('#vImg').addEventListener('error', function () { fbImg(this); });
+let tx = null;
+$('#vStage').addEventListener('touchstart', (e) => { tx = e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
+$('#vStage').addEventListener('touchend', (e) => {
+  if (tx === null || $('#vStage').classList.contains('zoom')) return;
+  const dx = e.changedTouches[0].clientX - tx;
+  if (Math.abs(dx) > 60) stepViewer(dx < 0 ? 1 : -1);
+  tx = null;
+});
+document.addEventListener('keydown', (e) => {
+  if (!$('#viewer').classList.contains('open')) return;
+  if (e.key === 'Escape') { e.stopPropagation(); closeViewer(); }
+  if (e.key === 'ArrowLeft') stepViewer(-1);
+  if (e.key === 'ArrowRight') stepViewer(1);
+}, true);
+$('#dBody').addEventListener('click', (e) => {
+  const im = e.target.closest('.d-photos img');
+  if (!im || !current) return;
+  openViewer(current.photos.map((p) => ({ id: p, src: photoCache.get(p) || thumbUrl(p, 1600) })), +im.dataset.i);
+});
+$('#fPhotos').addEventListener('click', (e) => {
+  const im = e.target.closest('.ph img');
+  if (im) openViewer(formPhotos.map((p) => ({ src: p })), [...$('#fPhotos').querySelectorAll('.ph img')].indexOf(im));
 });
 
 /* ---------- ปุ่มติดตั้งแอป ---------- */
